@@ -623,10 +623,11 @@ if [[ -x "$(command -v atuin)" ]]; then
     atuin logout
     atuin login -u Mellbourn
   fi && atuin import auto)
-  # atuin's MCP server (search of history and agent threads) in each coding agent installed here; reinstalling is harmless
+  # atuin's MCP server (search of history and agent threads) in each coding agent installed here; redoing it is
+  # harmless. atuin 18.25 moved "atuin mcp install" into atuin setup, where --only leaves the rest of the setup alone
   for agent in claude-code codex opencode pi; do
     if [[ -x "$(command -v "${agent%-code}")" ]]; then
-      atuin mcp install "$agent" >/dev/null || echo "WARNING: atuin mcp install $agent failed"
+      atuin setup --only --mcp --agents "$agent" >/dev/null || echo "WARNING: atuin setup --mcp for $agent failed"
     fi
   done
 fi
