@@ -278,6 +278,10 @@ if [[ $(uname) == 'Darwin' ]]; then
   if brew list --cask yubico-yubikey-manager >/dev/null 2>&1; then
     brew uninstall --cask yubico-yubikey-manager
   fi
+  # Homebrew disabled chromium (it fails Gatekeeper), deleted azure-cli from homebrew/core and deprecated speedtest-cli
+  brewSafeUninstallCask chromium
+  brewSafeUninstallFormula azure-cli
+  brewSafeUninstallFormula speedtest-cli
   # idb-companion was only for Flipper (off); its tap moved to meta/fb and brew update refuses that redirect
   brewSafeUninstallFormula facebook/fb/idb-companion
   # untap reads the tap's formulae (watchman), which brew refuses for an untrusted tap
@@ -395,11 +399,6 @@ if [[ $(uname) == 'Darwin' ]]; then
   echo "$installThese" | xargs brew install --cask
 
   brew link --overwrite ugit
-  # if you get "Chromium" is damaged and can't be opened. You should move it to the bin
-  # https://www.reddit.com/r/MacOS/comments/q9d772/homebrew_chromium_is_damaged_and_cant_be_openend/
-  if [ -f "/Applications/Chromium.app" ]; then
-    xattr -cr /Applications/Chromium.app
-  fi
 
   # lazyworktree ships an unsigned binary; its cask caveat warns macOS will block it on first run
   if [ -d "$HOMEBREW_PREFIX"/Caskroom/lazyworktree ]; then
@@ -414,10 +413,6 @@ if [[ $(uname) == 'Darwin' ]]; then
 
   if [[ $PROCESSOR_ARCHITECTURE == 'arm' ]]; then
 
-    if command -v az &>/dev/null; then
-      # no "az upgrade": brew upgrade covers azure-cli, and az upgrade fails whenever PyPI is ahead of Homebrew
-      az extension add --name azure-devops # for git repos
-    fi
     if [[ -n "$PROJ_ANTICIMEX" ]]; then
       #asdf global pnpm latest
 
@@ -550,11 +545,6 @@ trash ~/.zcompdump* ~/.zcompcache 2>/tmp/zcomp_delete_error.txt || true
 if [ -n "$GENCOMPL_FPATH" ] && [[ -x "$(command -v atuin)" ]]; then
   mkdir -p "$GENCOMPL_FPATH"
   atuin gen-completions --shell zsh --out-dir "$GENCOMPL_FPATH"
-fi
-
-# azure-cli completion
-if command -v az &>/dev/null; then
-  wget -qNP ~/.zsh-personal-functions https://raw.githubusercontent.com/Azure/azure-cli/dev/az.completion
 fi
 
 # vim
