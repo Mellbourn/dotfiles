@@ -63,7 +63,12 @@ fi
 if [ -n "$PS1" ] && [ -z "$TMUX" ] && [ -z "$NO_TMUX" ] && command -v tmux &>/dev/null && [ -z "$VSCODE_PID" ] && [ -z "$KLA" ]; then
   # use this "if" to suppress tmux in *debugging* in vscode
   if [ -z "$VSCODE_WORKSPACE_FOLDER" ]; then
-    exec "$HOME"/.local/bin/tmux-attach-or-new
+    # On macOS, only start tmux from a real terminal app or over SSH. GUI apps (e.g. Claude.app) open interactive
+    # shells in the background; if one of them starts the tmux server, everything in tmux gets that app's privacy
+    # permissions instead of iTerm's (no Full Disk Access).
+    if [[ $OSTYPE != darwin* ]] || [ -n "$TERM_PROGRAM" ] || [ -n "$SSH_CONNECTION" ]; then
+      exec "$HOME"/.local/bin/tmux-attach-or-new
+    fi
   fi
 fi
 
