@@ -296,6 +296,22 @@ if [[ $(uname) == 'Darwin' ]]; then
   # A cask whose URL is gone for good fails both times, so never let that stop the rest of bootstrap.
   brew upgrade || brew upgrade || echo "WARNING: brew upgrade failed"
 
+  # The bartender cask (brew.ini) installs the newest Bartender, now Bartender 7, which needs macOS 14 or
+  # later; the vendor's pages target macOS 26/27. brew upgrade never moves an older major version to it: the
+  # cask auto-updates, so a plain upgrade skips it, and --greedy only upgrades when the app brew recorded at
+  # install is still there and older. On a Mac where that app is gone (Bartender 4 replaced by a manually
+  # installed Bartender 5), brew upgrade --cask --greedy bartender just says "no newer app version was
+  # detected". So reinstall whenever the app the cask installs now ("Bartender 7.app") is missing. My Mega
+  # Supporter licence covers all future versions, so a later Bartender 8 is forced in the same way. If that
+  # one needs a newer macOS, brew refuses before uninstalling anything and the WARNING below is printed.
+  # Not on $KLA: the licence covers only Macs I own and personally use.
+  if [[ -z "$KLA" ]] && ((OS_MAJOR_VERSION >= 14)) && command -v jq >/dev/null &&
+    brew list --cask bartender >/dev/null 2>&1 &&
+    bartenderApp=$(brew info --cask --json=v2 bartender | jq -re '.casks[0].artifacts[] | .app? // empty | .[0]') &&
+    [[ ! -d "/Applications/$bartenderApp" ]]; then
+    brew reinstall --cask bartender || echo "WARNING: upgrading Bartender to $bartenderApp failed"
+  fi
+
   # is a separate upgrade for casks redundant?
   #brew upgrade --cask
   if [[ -z "$KLA" ]]; then
