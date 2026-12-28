@@ -416,10 +416,16 @@ if [[ $(uname) == 'Darwin' ]]; then
 
   brew link --overwrite ugit
 
-  # lazyworktree ships an unsigned binary; its cask caveat warns macOS will block it on first run
-  if [ -d "$HOMEBREW_PREFIX"/Caskroom/lazyworktree ]; then
-    xattr -dr com.apple.quarantine "$HOMEBREW_PREFIX"/Caskroom/lazyworktree 2>/dev/null || true
-  fi
+  # Homebrew quarantines everything a cask downloads, so the first run of each new version of these
+  # command-line tools waits for a Gatekeeper dialog; an unattended codex in the atuin step below hung yb
+  # for 9 minutes on the mini. Homebrew no longer has --no-quarantine, so clear the flag here, after the
+  # upgrade and the installs and before anything below runs them. brew has checked each download's
+  # checksum. lazyworktree is also unsigned, and its cask caveat warns macOS will block it on first run
+  for cask in lazyworktree codex cursor-cli copilot-cli 1password-cli; do
+    if [ -d "$HOMEBREW_PREFIX/Caskroom/$cask" ]; then
+      xattr -dr com.apple.quarantine "$HOMEBREW_PREFIX/Caskroom/$cask" 2>/dev/null || true
+    fi
+  done
 
   # glab refuses to read its config unless it is 0600, and git only tracks the executable bit,
   # so a fresh yadm clone or checkout of these leaves them 644
