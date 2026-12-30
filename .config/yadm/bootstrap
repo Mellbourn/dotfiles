@@ -376,6 +376,28 @@ if [[ $(uname) == 'Darwin' ]]; then
     rm -f "$claudeJsonTmp"
   fi
 
+  # Claude desktop app: ⌥Space opens the Claude prompt in dictation mode, and "Dictate anywhere" (hold
+  # right ⌘, Settings > Desktop app > Quick write) is on. Neither setting syncs between Macs.
+  # sableOtterEnabled is the app's internal name for the latter, so it may change in an update.
+  # The app rewrites this file while it runs, so only touch it when the app is closed. On a fresh Mac
+  # this runs before the claude cask is installed, so it creates the file before the app first starts.
+  claudeDesktopConfig="$HOME/Library/Application Support/Claude/claude_desktop_config.json"
+  if command -v jq &>/dev/null; then
+    mkdir -p "$(dirname "$claudeDesktopConfig")"
+    [ -s "$claudeDesktopConfig" ] || echo '{}' >"$claudeDesktopConfig"
+    if ! jq -e '.preferences | .quickEntryDictationShortcut.accelerator? == "Alt+Space" and .sableOtterEnabled == true' "$claudeDesktopConfig" >/dev/null; then
+      if pgrep -x Claude >/dev/null; then
+        echo "WARNING: quit the Claude app and rerun bootstrap to set its dictation settings."
+      else
+        claudeDesktopTmp=$(mktemp)
+        jq '.preferences += {quickEntryDictationShortcut: {accelerator: "Alt+Space"}, sableOtterEnabled: true}' "$claudeDesktopConfig" >"$claudeDesktopTmp" &&
+          cat "$claudeDesktopTmp" >"$claudeDesktopConfig" ||
+          echo "WARNING: could not set the Claude app's dictation settings in $claudeDesktopConfig"
+        rm -f "$claudeDesktopTmp"
+      fi
+    fi
+  fi
+
   stripCommentsAndWhitespace() {
     echo "$1" | sed '/^#/d' | sed 's/#.*//' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | sed '/^$/d' | tr '[:space:]' '\n' | xargs -n1 | sort -u
   }
