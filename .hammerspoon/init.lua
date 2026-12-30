@@ -53,6 +53,44 @@ function areBothDellScreensConnected()
     return foundDell1 and foundDell2
 end
 
+-- Poll up to 60 s for both Dells, let the link settle, then run dp (one retry if dp fails).
+local placeTimer = nil
+local function dellsPresent()
+    local n = 0
+    for _, screen in ipairs(hs.screen.allScreens()) do
+        if screen:name():find("^DELL U3224KBA") then n = n + 1 end
+    end
+    return n == 2 and #hs.screen.allScreens() == 3
+end
+
+local function runDp(attempt)
+    local output, status, type, rc = hs.execute("$HOME/.local/bin/dp", false)
+    if output == "" and status and type == "exit" and rc == 0 then
+        appendToLogFile('display placement succeeded quietly (attempt ' .. attempt .. ')')
+    elseif attempt < 2 then
+        appendToLogFile('display placement failed, retrying: rc ' .. tostring(rc))
+        hs.timer.doAfter(5, function() runDp(attempt + 1) end)
+    else
+        appendToLogFile('display placement: output: "' .. output .. '", rc: ' .. tostring(rc))
+    end
+end
+
+function placeDisplaysWithRetry()
+    if placeTimer then placeTimer:stop() end
+    local waited = 0
+    placeTimer = hs.timer.doEvery(2, function()
+        waited = waited + 2
+        if dellsPresent() then
+            placeTimer:stop()
+            appendToLogFile('both Dells present after ' .. waited .. ' s')
+            hs.timer.doAfter(3, function() runDp(1) end)
+        elseif waited >= 60 then
+            placeTimer:stop()
+            appendToLogFile('gave up after 60 s, screens: ' .. #hs.screen.allScreens())
+        end
+    end)
+end
+
 -- make sure displays are placed correctly on wakeup, since dual DELL U3224KB are unreliable
 local machineName = hs.host.localizedName()
 if machineName == 'Klas’s MacBook Pro 16" 2023' then
@@ -63,22 +101,9 @@ if machineName == 'Klas’s MacBook Pro 16" 2023' then
         -- added sleep 6, failed once again
         -- added sleep 8, failed once again
         appendToLogFile('caffeinte.watcher: ' .. eventTypeToStr(eventType))
-        if eventType == hs.caffeinate.watcher.screensDidUnlock then
-            hs.timer.doAfter(10, function()
-                if(areBothDellScreensConnected()) then
-                    local output, status, type, rc = hs.execute("$HOME/.local/bin/dp", false)
-                    if (output == "" and status and type == "exit" and rc == 0) then
-                        appendToLogFile('display placement succeeded quitetly')
-                    else
-                        appendToLogFile('display placement: output: "' .. output
-                        .. '", status: ' .. tostring(status)
-                        .. ', type: "' .. type
-                        .. '", rc: '.. tostring(rc))
-                    end
-                else
-                    appendToLogFile("The two DELL screens were not detected.")
-                end
-            end)
+        if eventType == hs.caffeinate.watcher.screensDidUnlock
+            or eventType == hs.caffeinate.watcher.screensDidWake then
+            placeDisplaysWithRetry()
         end
     end)
     watcher:start()
