@@ -82,16 +82,7 @@ if [[ $(uname) == 'Linux' ]]; then
   # (below), so avoid adding it here with the older apt-key/apt-add-repository
   # approach which may cause the "does not have a Release file" error.
 
-  # Raspbian buster is retired and its mirrors moved, so apt update failed with "no longer has a
-  # Release file": Raspbian to legacy.raspbian.org, buster-backports to archive.debian.org, and
-  # packagecloud dropped git-lfs for it (git-lfs stays installed)
-  if grep -q Raspbian /etc/os-release && grep -q '^VERSION_CODENAME=buster' /etc/os-release; then
-    sudo sed -i 's#http://raspbian.raspberrypi.org/raspbian/#http://legacy.raspbian.org/raspbian/#' /etc/apt/sources.list
-    if [ -f /etc/apt/sources.list.d/buster-backports.list ]; then
-      sudo sed -i 's#^deb http://deb.debian.org/debian buster-backports#deb [check-valid-until=no] http://archive.debian.org/debian buster-backports#' /etc/apt/sources.list.d/buster-backports.list
-    fi
-    sudo rm -f /etc/apt/sources.list.d/github_git-lfs.list
-  fi
+  # bootstrap has already moved Raspbian buster's apt sources to the mirrors that still exist
 
   # Refresh package lists (don't fail the whole script if update has issues)
   sudo apt update || true

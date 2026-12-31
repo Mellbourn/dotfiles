@@ -108,10 +108,25 @@ if [[ -z "$KLA" ]]; then
   # already asked for sudo. asdf won't rebuild a version it already has, so remove a latest Python
   # that was built without them, and the install below builds it again.
   if [[ $(uname) == 'Linux' ]]; then
+    # Raspbian buster is retired and its mirrors moved, so apt failed with "no longer has a Release
+    # file" and 404s: Raspbian to legacy.raspbian.org, buster-backports to archive.debian.org, and
+    # packagecloud dropped git-lfs for it (git-lfs stays installed). Done here, not in bootstrap-sudo,
+    # because the apt-get install below already needs it.
+    if grep -q Raspbian /etc/os-release && grep -q '^VERSION_CODENAME=buster' /etc/os-release; then
+      sudo sed -i 's#http://raspbian.raspberrypi.org/raspbian/#http://legacy.raspbian.org/raspbian/#' /etc/apt/sources.list
+      if [ -f /etc/apt/sources.list.d/buster-backports.list ]; then
+        sudo sed -i 's#^deb http://deb.debian.org/debian buster-backports#deb [check-valid-until=no] http://archive.debian.org/debian buster-backports#' /etc/apt/sources.list.d/buster-backports.list
+      fi
+      sudo rm -f /etc/apt/sources.list.d/github_git-lfs.list
+    fi
+
     missingPythonDeps=""
     for dep in build-essential libssl-dev zlib1g-dev libbz2-dev libffi-dev liblzma-dev libreadline-dev libsqlite3-dev libncurses-dev; do
       dpkg-query -W -f='${Status}' "$dep" 2>/dev/null | grep -q 'ok installed' || missingPythonDeps="$missingPythonDeps $dep"
     done
+    if [ -n "$missingPythonDeps" ]; then
+      sudo apt-get update || true
+    fi
     if [ -z "$missingPythonDeps" ] || sudo apt-get install -y $missingPythonDeps; then
       pythonLatest=$(asdf latest python 2>/dev/null || true)
       pythonBin="${ASDF_DATA_DIR:-$HOME/.asdf}/installs/python/$pythonLatest/bin/python3"
