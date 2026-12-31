@@ -56,8 +56,10 @@ if [[ $(uname) == 'Linux' ]]; then
   sudo dpkg --configure -a || true
   sudo apt-get -f install -y || true
 
-  # add repo to get newest git
-  sudo add-apt-repository -y ppa:git-core/ppa
+  # add repo to get newest git; PPAs are Ubuntu's, so on Raspbian this only failed
+  if [ -n "$OS_UBUNTU" ]; then
+    sudo add-apt-repository -y ppa:git-core/ppa
+  fi
 
   # determine current Ubuntu codename (if available) so we can skip repos that
   # don't provide a Release file for this release (avoids apt errors like
