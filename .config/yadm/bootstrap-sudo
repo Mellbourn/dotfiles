@@ -82,6 +82,17 @@ if [[ $(uname) == 'Linux' ]]; then
   # (below), so avoid adding it here with the older apt-key/apt-add-repository
   # approach which may cause the "does not have a Release file" error.
 
+  # Raspbian buster is retired and its mirrors moved, so apt update failed with "no longer has a
+  # Release file": Raspbian to legacy.raspbian.org, buster-backports to archive.debian.org, and
+  # packagecloud dropped git-lfs for it (git-lfs stays installed)
+  if grep -q Raspbian /etc/os-release && grep -q '^VERSION_CODENAME=buster' /etc/os-release; then
+    sudo sed -i 's#http://raspbian.raspberrypi.org/raspbian/#http://legacy.raspbian.org/raspbian/#' /etc/apt/sources.list
+    if [ -f /etc/apt/sources.list.d/buster-backports.list ]; then
+      sudo sed -i 's#^deb http://deb.debian.org/debian buster-backports#deb [check-valid-until=no] http://archive.debian.org/debian buster-backports#' /etc/apt/sources.list.d/buster-backports.list
+    fi
+    sudo rm -f /etc/apt/sources.list.d/github_git-lfs.list
+  fi
+
   # Refresh package lists (don't fail the whole script if update has issues)
   sudo apt update || true
   sudo apt full-upgrade -y || true
@@ -113,12 +124,14 @@ if [[ $(uname) == 'Linux' ]]; then
     tmpreaper
     libssl-dev
     pkg-config
-    ncurses-dev
+    libncurses-dev
     autoconf
     pass
   "
+  # dpkg-query -l also succeeds for a package dpkg merely knows of, so check that it is installed:
+  # on the Raspberry Pi that skipped autoconf, which zinit needs to build its zsh module
   for app in $apps; do
-    if ! dpkg-query -l "$app" >/dev/null; then
+    if ! dpkg-query -W -f='${Status}' "$app" 2>/dev/null | grep -q 'ok installed'; then
       sudo apt install -y "$app"
     fi
   done
