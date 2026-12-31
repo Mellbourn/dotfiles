@@ -109,15 +109,13 @@ if [[ -z "$KLA" ]]; then
   # that was built without them, and the install below builds it again.
   if [[ $(uname) == 'Linux' ]]; then
     # Raspbian buster is retired and its mirrors moved, so apt failed with "no longer has a Release
-    # file" and 404s: Raspbian to legacy.raspbian.org, buster-backports to archive.debian.org, and
-    # packagecloud dropped git-lfs for it (git-lfs stays installed). Done here, not in bootstrap-sudo,
-    # because the apt-get install below already needs it.
+    # file" and 404s. Raspbian is now at legacy.raspbian.org. Drop two dead sources: buster-backports,
+    # whose archive is signed with keys buster lacks and which nothing is installed from, and git-lfs
+    # on packagecloud (git-lfs stays installed). Done here, not in bootstrap-sudo, because the apt-get
+    # install below already needs it.
     if grep -q Raspbian /etc/os-release && grep -q '^VERSION_CODENAME=buster' /etc/os-release; then
       sudo sed -i 's#http://raspbian.raspberrypi.org/raspbian/#http://legacy.raspbian.org/raspbian/#' /etc/apt/sources.list
-      if [ -f /etc/apt/sources.list.d/buster-backports.list ]; then
-        sudo sed -i 's#^deb http://deb.debian.org/debian buster-backports#deb [check-valid-until=no] http://archive.debian.org/debian buster-backports#' /etc/apt/sources.list.d/buster-backports.list
-      fi
-      sudo rm -f /etc/apt/sources.list.d/github_git-lfs.list
+      sudo rm -f /etc/apt/sources.list.d/buster-backports.list /etc/apt/sources.list.d/github_git-lfs.list
     fi
 
     missingPythonDeps=""
