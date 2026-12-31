@@ -650,8 +650,9 @@ if [[ $(uname) == 'Darwin' || -n $UBUNTU_DESKTOP ]]; then
 fi
 
 if [ -x "$(command -v zsh)" ]; then
-  # --no-pager: a long changelog otherwise opens less and stalls the unattended run
-  zsh -ic "zinit self-update --no-pager; zinit update --all --no-pager; zinit cclear; zi delete -y ellie/atuin"
+  # A long changelog otherwise opens less and stalls the unattended run. self-update ignores
+  # --no-pager (its changelog stopped yb on the Raspberry Pi), but both honour ZINIT[NO_PAGER]
+  zsh -ic "ZINIT[NO_PAGER]=1; zinit self-update; zinit update --all --no-pager; zinit cclear; zi delete -y ellie/atuin"
 fi
 
 # set up alternate gitconfig file used to determine local settings
