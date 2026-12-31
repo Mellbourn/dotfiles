@@ -566,10 +566,14 @@ if [ -x "$(command -v rustup)" ]; then
   rustup update
 fi
 if [ -x "$(command -v cargo)" ] && version_gte "$(cargo --version | cut -d " " -f2)" 1.0.0; then
-  cargo install --verbose cargo-update || true
-  cargo install --verbose termimage || true # tiv is better, but this works on raspberry pi, where tiv does not
-  cargo install --verbose cyme || true
-  cargo install --verbose lscolors || true # pipe filenames into this to get coloring
+  # install these when missing; the update loop below keeps them current
+  cargoInstallMissing() {
+    cargo install --list | grep -q "^$1 v" || cargo install --verbose "$1" || true
+  }
+  cargoInstallMissing cargo-update
+  cargoInstallMissing termimage # tiv is better, but this works on raspberry pi, where tiv does not
+  cargoInstallMissing cyme
+  cargoInstallMissing lscolors # pipe filenames into this to get coloring
   cargo install --verbose --git https://github.com/jez/as-tree || true
   if ! [ -x "$(command -v atuin)" ]; then
     cargo install --verbose atuin || true
@@ -578,14 +582,26 @@ if [ -x "$(command -v cargo)" ] && version_gte "$(cargo --version | cut -d " " -
   if ! [ -x "$(command -v yazi)" ]; then
     cargo install --locked --verbose yazi-fm || true
   fi
-  # not working anymore?
+  # Update the outdated ones, but don't retry a release that failed to build here: remember it, and
+  # try again only when a newer release comes out. On the Raspberry Pi (buster) atuin 18.30 needs
+  # C++23 and cargo-update 22 needs OpenSSL 3, and `cargo install-update -a`, run twice, spent over
+  # an hour rebuilding them, and failing, on every yb run.
   if [ -f ~/.cargo/bin/cargo-install-update ]; then
-    set +e
-    # for most, try to get latest dependencies
-    cargo install-update -a
-    # yazi needs locked, i.e. not latest https://github.com/sxyazi/yazi/issues/801
-    CARGO_INSTALL_OPTS=--locked cargo install-update -a
-    set -e
+    cargoFailed="${XDG_STATE_HOME:-$HOME/.local/state}/yb/cargo-failed"
+    mkdir -p "$(dirname "$cargoFailed")"
+    touch "$cargoFailed"
+    cargo install-update -l 2>/dev/null | awk '$NF == "Yes" { sub(/^v/, "", $3); print $1, $3 }' |
+      while read -r crate version; do
+        if grep -qxF "$crate $version" "$cargoFailed"; then
+          echo "Not updating $crate to $version, it failed to build here before (see $cargoFailed)"
+        elif [ "$crate" = yazi-fm ]; then
+          # yazi needs locked, i.e. not latest https://github.com/sxyazi/yazi/issues/801
+          cargo install --verbose --locked --version "$version" "$crate" </dev/null || echo "$crate $version" >>"$cargoFailed"
+        else
+          # for the rest, take the latest dependencies
+          cargo install --verbose --version "$version" "$crate" </dev/null || echo "$crate $version" >>"$cargoFailed"
+        fi
+      done
   fi
   if [ -f ~/.cargo/bin/cargo-install-update-config ]; then
     mv ~/.cargo/bin/cargo-install-update-config ~/.cargo/bin/cargo-install-update-configure
