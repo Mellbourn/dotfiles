@@ -102,6 +102,29 @@ if [[ -z "$KLA" ]]; then
   asdf plugin add python
   asdf plugin add bundler
 
+  # On Linux asdf compiles Python from source and quietly leaves out the standard modules whose -dev
+  # libraries are missing (bz2, ctypes, lzma, readline, sqlite3: it happened on the Raspberry Pi).
+  # bootstrap-sudo installs packages only after this script, so install these here first; yb has
+  # already asked for sudo. asdf won't rebuild a version it already has, so remove a latest Python
+  # that was built without them, and the install below builds it again.
+  if [[ $(uname) == 'Linux' ]]; then
+    missingPythonDeps=""
+    for dep in build-essential libssl-dev zlib1g-dev libbz2-dev libffi-dev liblzma-dev libreadline-dev libsqlite3-dev libncurses-dev; do
+      dpkg-query -W -f='${Status}' "$dep" 2>/dev/null | grep -q 'ok installed' || missingPythonDeps="$missingPythonDeps $dep"
+    done
+    if [ -z "$missingPythonDeps" ] || sudo apt-get install -y $missingPythonDeps; then
+      pythonLatest=$(asdf latest python 2>/dev/null || true)
+      pythonBin="${ASDF_DATA_DIR:-$HOME/.asdf}/installs/python/$pythonLatest/bin/python3"
+      if [ -n "$pythonLatest" ] && [ -x "$pythonBin" ] &&
+        ! "$pythonBin" -c 'import bz2, ctypes, lzma, readline, sqlite3, ssl, zlib' 2>/dev/null; then
+        echo "Python $pythonLatest lacks standard modules, rebuilding it"
+        asdf uninstall python "$pythonLatest" || echo "WARNING: could not uninstall Python $pythonLatest"
+      fi
+    else
+      echo "WARNING: could not install Python's build libraries:$missingPythonDeps"
+    fi
+  fi
+
   set +e
   asdf install nodejs latest
   asdf install python latest
