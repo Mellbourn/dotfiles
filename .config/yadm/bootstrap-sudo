@@ -408,6 +408,12 @@ fi
 # speed up time machine backups until next reboot
 sudo sysctl debug.lowpri_throttle_enabled=0
 
+# the Mac mini holds the Time Machine backups of the MacBooks, so start it by itself after a power cut.
+# With FileVault it then waits for its password, which can also be given with ssh
+if [[ $(scutil --get LocalHostName) == *"Mac-mini"* ]]; then
+  sudo pmset -a autorestart 1
+fi
+
 # set up cleanup of Downloads and Pictures
 cat <<EOF >/etc/periodic.conf
 daily_clean_tmps_dirs="/tmp $HOME/Downloads $HOME/Pictures $HOME/Desktop"
